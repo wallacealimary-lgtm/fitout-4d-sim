@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fit-out 4D Sim</title>
+<style>
+  :root {
+    --bg: #f4f3f0; --panel: #ffffff; --ink: #1d1f23; --muted: #6b6f76; --line: #e3e1dc; --btn: #f0eee9;
+    --accent: #2a7de1; --sky: #e9edf2; --ground: #dfe3da;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #14161a; --panel: #1c1f24; --ink: #e8e8e6; --muted: #9a9fa6; --line: #2e3238; --btn: #2a2e34; --sky: #101317; --ground: #1d221d; }
+  }
+  :root[data-theme="dark"] { --bg: #14161a; --panel: #1c1f24; --ink: #e8e8e6; --muted: #9a9fa6; --line: #2e3238; --btn: #2a2e34; --sky: #101317; --ground: #1d221d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 3; }
+  header h1 { font-size: 15px; margin: 0 6px 0 0; font-weight: 650; }
+  header h1 small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+  header a.nav { color: var(--muted); font-size: 13px; text-decoration: none; margin-left: auto; }
+  label.ctl { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+  button { font: inherit; color: var(--ink); background: var(--btn); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); min-width: 78px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; }
+  .seg button.on { background: var(--ink); color: var(--panel); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  #stage { position: relative; padding: 12px 16px; min-width: 0; }
+  #view { position: relative; height: min(72vh, 760px); min-height: 380px; border-radius: 10px; overflow: hidden; background: var(--sky); }
+  #view canvas { display: block; width: 100%; height: 100%; }
+  #hud { position: absolute; top: 10px; left: 10px; background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; pointer-events: none; }
+  #hud b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  #hud span { display: block; font-size: 12.5px; color: var(--muted); }
+  #hud #hCrew { color: var(--ink); font-weight: 600; }
+  #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12.5px; display: none; max-width: 260px; box-shadow: 0 4px 14px rgb(0 0 0 / .12); }
+  #timeline { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+  #timeline input { flex: 1; accent-color: var(--accent); }
+  #timeline output { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; min-width: 92px; text-align: right; }
+  aside { border-left: 1px solid var(--line); background: var(--panel); padding: 12px 16px; display: grid; gap: 14px; align-content: start; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; font-weight: 650; }
+  .trade { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 4px 8px; align-items: center; font-size: 13px; margin: 5px 0; }
+  .trade i { width: 12px; height: 12px; border-radius: 3px; }
+  .trade small { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .trade .crew { display: inline-flex; align-items: center; gap: 2px; }
+  .trade .crew button { padding: 0 7px; line-height: 20px; font-size: 14px; }
+  .trade .crew b { min-width: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+  #finish { font-size: 13px; line-height: 1.5; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+  #finish small { color: var(--muted); }
+  #finish .good { color: #2f9e44; } #finish .bad { color: #e03131; }
+  .whatif { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .whatif small { color: var(--muted); font-size: 11.5px; }
+  .trade .bar { grid-column: 2 / 5; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .trade .bar span { display: block; height: 100%; }
+  canvas#lob { width: 100%; height: 260px; display: block; cursor: pointer; }
+  .note { color: var(--muted); font-size: 12px; line-height: 1.45; }
+  .stage { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; margin: 3px 0; }
+  .stage i { display: inline-block; width: 13px; height: 13px; border-radius: 3px; margin-right: 2px; vertical-align: -2px; }
+  .stage b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); text-align: right; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fit-out 4D Sim <small>Riverside Community Hospital</small></h1>
+  <button class="primary" id="play">Play</button>
+  <button id="resetAll" title="Back to day 1, default gangs, programme dates and the default view">Reset</button>
+  <label class="ctl">Speed <span class="seg" id="speed"><button data-v="60">1 h/s</button><button data-v="510" class="on">1 day/s</button><button data-v="2550">1 wk/s</button></span></label>
+  <label class="ctl">Levels <span class="seg" id="levels"><button data-v="0">L00</button><button data-v="1">to L01</button><button data-v="2" class="on">All</button></span></label>
+  <label class="ctl">Floors <span class="seg" id="explode"><button data-v="0" class="on">Side by side</button><button data-v="2.2">Spread</button><button data-v="1">Stacked</button></span></label>
+  <label class="ctl">Floor colour <span class="seg" id="colourBy"><button data-v="0" class="on">Stage</button><button data-v="1">Finishes</button></span></label>
+  <label class="ctl">Walls <span class="seg" id="wallH"><button data-v="1.4" class="on">Cut away</button><button data-v="3">Full</button></span></label>
+  <a class="nav" href="https://wallacealimary-lgtm.github.io/hospital-evacuation-sim/">Evacuation sim →</a>
+</header>
+<main>
+  <section id="stage">
+    <div id="view">
+      <div id="hud"><b id="hDate">–</b><span id="hTime">–</span><span id="hCrew">–</span><span id="hDone">–</span></div>
+      <div id="tip"></div>
+    </div>
+    <div id="timeline"><input id="scrub" type="range" min="0" max="1000" value="0" step="1" aria-label="Programme date"><output id="scrubOut">–</output></div>
+    <p class="note">Each room goes through nine trades in order. A trade starts a room once the trade before it has finished there, after any drying or curing time, and no other trade is in the room. Crews pick the next ready room in zone order, nearest first, and walk there along the corridors and stairs. Zones open on the dates in the hospital programme (Level 00 west on 4 Aug 2027). Productivity rates are typical rather than calibrated. Hover a room or crew for details; click the flowline chart to jump.</p>
+  </section>
+  <aside>
+    <div id="stageBox"><h2>Rooms by stage</h2><div id="stages"></div><p class="note">Full colour: that trade is working in the room. Pale: that trade has finished and the room is waiting for the next one.</p></div>
+    <div><h2>Trades and gangs</h2><div id="finish"></div><label class="ctl" style="margin-bottom:8px">Zones open <span class="seg" id="release"><button data-v="0" class="on">Programme dates</button><button data-v="1">As crews allow</button></span></label><div class="whatif"><small>Change the gangs with − / + and the programme replans.</small><button id="resetCrews" hidden>Reset</button></div><div id="trades"></div><small id="replanMs" class="note"></small></div>
+    <div><h2>Flowline (line of balance)</h2><canvas id="lob" aria-label="Line of balance: each trade's progress through the zones over time"></canvas>
+      <p class="note">Each band is one trade working through a zone, bottom zone first. Parallel bands mean trades follow each other at a steady pace; bands bunching up show where one trade waits for another.</p></div>
+    <div><h2>Walls</h2><div class="legend" id="wallLegend"></div></div>
+  </aside>
+</main>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/controls/OrbitControls.js": "./vendor/OrbitControls.js" } }
+</script>
+<script type="module" src="fitout-app.js"></script>
+</body>
+</html>
